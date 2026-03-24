@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Haven Cases | Standoff Style</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        
+        /* Основной фон с градиентом и текстурой */
+        body {
+            margin: 0;
+            padding: 16px;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: radial-gradient(circle at 20% 30%, #0f0f1a, #050507);
+            color: #ffffff;
+            position: relative;
+            min-height: 100vh;
+        }
+        
+        /* Декоративный узор поверх фона */
+        body::before {
+            content: "";
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                repeating-linear-gradient(45deg, rgba(255,170,68,0.02) 0px, rgba(255,170,68,0.02) 2px, transparent 2px, transparent 8px),
+                repeating-linear-gradient(135deg, rgba(255,170,68,0.02) 0px, rgba(255,170,68,0.02) 2px, transparent 2px, transparent 8px);
+            pointer-events: none;
+            z-index: 0;
+        }
+        
+        /* Декоративные надписи HAVEN и CASE */
+        .bg-text {
+            position: fixed;
+            font-size: 120px;
+            font-weight: 800;
+            opacity: 0.03;
+            color: #ffaa44;
+            pointer-events: none;
+            z-index: 0;
+            letter-spacing: 8px;
+        }
+        .bg-text-left {
+            bottom: 20px;
+            left: -30px;
+            transform: rotate(-15deg);
+        }
+        .bg-text-right {
+            top: 20px;
+            right: -30px;
+            transform: rotate(10deg);
+        }
+        
+        /* Все основные элементы поверх фона */
+        .balance-card, .case-card, .result-area, .history-item, .reset-btn, .btn-secondary, .single-case .case-image {
+            position: relative;
+            z-index: 2;
+        }
+        
+        .balance-card {
+            background: rgba(30, 30, 30, 0.95);
+            backdrop-filter: blur(4px);
+            border-radius: 28px;
+            padding: 16px 20px;
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+            border: 1px solid rgba(255,170,68,0.3);
+        }
+        .balance-value {
+            font-size: 28px;
+            font-weight: bold;
+            background: rgba(44, 44, 44, 0.9);
+            padding: 6px 20px;
+            border-radius: 60px;
+            color: #ffaa44;
+        }
+        .balance-label {
+            font-size: 16px;
+            opacity: 0.8;
+            color: #cccccc;
+        }
+        
+        /* Сетка кейсов */
+        .cases-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+            position: relative;
+            z-index: 2;
+        }
+        .case-card {
+            background: rgba(30, 30, 30, 0.95);
+            backdrop-filter: blur(4px);
+            border-radius: 28px;
+            padding: 18px 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            box-shadow: 0 6px 12px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,170,68,0.3);
+        }
+        .case-card:active {
+            transform: scale(0.97);
+        }
+        .case-card.disabled {
+            opacity: 0.5;
+            pointer-events: none;
+        }
+        .case-image {
+            width: 100px;
+            height: 100px;
+            margin: 0 auto 12px;
+            background: rgba(44, 44, 44, 0.9);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: bold;
+            color: #ffaa44;
+            border: 1px solid rgba(255,170,68,0.5);
+        }
+        .case-price {
+            font-size: 20px;
+            font-weight: bold;
+            margin: 8px 0;
+            color: #ffaa44;
+        }
+        .case-price small {
+            font-size: 12px;
+            font-weight: normal;
+            color: #aaaaaa;
+        }
+        .case-desc {
+            font-size: 12px;
+            opacity: 0.8;
+            color: #cccccc;
+        }
+        
+        /* Страница кейса */
+        .single-case {
+            text-align: center;
+            position: relative;
+            z-index: 2;
+        }
+        .single-case .case-image {
+            width: 160px;
+            height: 160px;
+            margin: 0 auto 20px;
+            font-size: 32px;
+            background: rgba(44, 44, 44, 0.9);
+        }
+        .single-case .case-title {
+            font-size: 28px;
+            font-weight: bold;
+            margin: 16px 0 8px;
+            color: #ffffff;
+        }
+        .single-case .case-price-large {
+            font-size: 32px;
+            font-weight: bold;
+            margin: 8px 0;
+            color: #ffaa44;
+        }
+        
+        /* Кнопки */
+        .button-group {
+            display: flex;
+            gap: 16px;
+            margin: 24px 0;
+            justify-content: center;
+            position: relative;
+            z-index: 2;
+        }
+        .btn {
+            border: none;
+            border-radius: 60px;
+            padding: 14px 28px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+        }
+        .btn:active {
+            transform: scale(0.97);
+        }
+        .btn-primary {
+            background: #ffaa44;
+            color: #1e1e1e;
+        }
+        .btn-primary:disabled,
+        .btn-secondary:disabled {
+            opacity: 0.5;
+            transform: none;
+            cursor: not-allowed;
+        }
+        .btn-secondary {
+            background: rgba(44, 44, 44, 0.9);
+            color: #ffffff;
+            border: 1px solid rgba(255,170,68,0.5);
+        }
+        
+        /* Область результата с курсорами */
+        .result-area {
+            background: rgba(30, 30, 30, 0.95);
+            backdrop-filter: blur(4px);
+            border-radius: 28px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+            min-height: 140px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid rgba(255,170,68,0.5);
+            z-index: 2;
+        }
+        
+        /* Курсоры сверху и снизу */
+        .cursor-top, .cursor-bottom {
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, transparent, #ffaa44, #ffaa44, transparent);
+            box-shadow: 0 0 8px #ffaa44;
+            z-index: 5;
+        }
+        .cursor-top {
+            top: 0;
+        }
+        .cursor-bottom {
+            bottom: 0;
+        }
+        
+        .result-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 12px;
+            color: #ffaa44;
+        }
+        .result-item {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            font-weight: bold;
+            padding: 12px 20px;
+            background: rgba(44, 44, 44, 0.9);
+            border-radius: 60px;
+            width: 100%;
+        }
+        .result-single {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: #ffffff;
+        }
+        .result-value {
+            font-size: 18px;
+            color: #ffaa44;
+        }
+        
+        /* История */
+        .history-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin: 20px 0 12px;
+            color: #ffffff;
+            position: relative;
+            z-index: 2;
+        }
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 300px;
+            overflow-y: auto;
+            position: relative;
+            z-index: 2;
+        }
+        .history-item {
+            background: rgba(30, 30, 30, 0.95);
+            backdrop-filter: blur(4px);
+            border-radius: 20px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 14px;
+            border: 1px solid rgba(255,170,68,0.3);
+        }
+        .history-name {
+            flex: 1;
+            font-weight: 500;
+            color: #ffffff;
+        }
+        .history-price {
+            font-weight: bold;
+            color: #ffaa44;
+        }
+        .history-time {
+            font-size: 11px;
+            opacity: 0.6;
+            color: #aaaaaa;
+        }
+        
+        /* Кнопка сброса */
+        .reset-btn {
+            background: rgba(44, 44, 44, 0.9);
+            color: #ffffff;
+            border: none;
+            border-radius: 40px;
+            padding: 12px 20px;
+            width: 100%;
+            margin-top: 20px;
+            font-weight: 500;
+            cursor: pointer;
+            border: 1px solid rgba(255,170,68,0.5);
+            position: relative;
+            z-index: 2;
+        }
+        
+        .page {
+            transition: opacity 0.2s;
+            position: relative;
+            z-index: 1;
+        }
+        .page.hidden {
+            display: none;
+        }
+        .hidden {
+            display: none;
+        }
+        
+        /* Анимации */
+        @keyframes slideFromRight {
+            0% {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            30% {
+                opacity: 1;
+            }
+            100% {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        @keyframes slideFromLeft {
+            0% {
+                transform: translateX(-100%);
+                opacity: 0;
+            }
+            100% {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        .spin-horizontal {
+            animation: slideFromRight 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        .final-slide {
+            animation: slideFromLeft 0.3s ease-out;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Декоративные надписи -->
+<div class="bg-text bg-text-left">HAVEN</div>
+<div class="bg-text bg-text-right">CASE</div>
+
+<div id="mainPage" class="page">
+    <div class="balance-card">
+        <span class="balance-label">Баланс</span>
+        <span class="balance-value" id="balanceAmount">0</span>
+    </div>
+    <div class="cases-grid" id="casesGrid"></div>
+    <div class="history-title">История открытий</div>
+    <div id="historyList" class="history-list">
+        <div style="text-align: center; opacity: 0.6; color: #aaaaaa;">Пока ничего не открыто</div>
+    </div>
+    <button class="reset-btn" id="resetBtn">Сбросить прогресс</button>
+</div>
+
+<div id="casePage" class="page hidden">
+    <div class="balance-card">
+        <span class="balance-label">Баланс</span>
+        <span class="balance-value" id="casePageBalance">0</span>
+    </div>
+    <div class="single-case" id="singleCaseContainer"></div>
+    <div class="result-area" id="caseResultArea" style="display: none;">
+        <div class="cursor-top"></div>
+        <div class="cursor-bottom"></div>
+        <div class="result-title">Вращение рулетки...</div>
+        <div id="caseResultItem"></div>
+    </div>
+    <div class="button-group">
+        <button class="btn btn-primary" id="openCaseBtn">Открыть</button>
+        <button class="btn btn-secondary" id="backBtn">Назад</button>
+    </div>
+</div>
+
+<script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+    tg.ready();
+    tg.MainButton.setText('Закрыть').show();
+    tg.MainButton.onClick(() => tg.close());
+
+    const vapes = [
+        { name: "Knight Aio", price: 3300 },
+        { name: "Pasito 2", price: 2500 },
+        { name: "Pasito 3", price: 3700 },
+        { name: "AEGIS force 80", price: 3100 },
+        { name: "Hero 5 limited", price: 3000 },
+        { name: "Aegis hero 5", price: 2800 },
+        { name: "Boost 3", price: 3000 },
+        { name: "Boost 2", price: 2800 },
+        { name: "Xros 5", price: 2000 },
+        { name: "Xros 5 mini", price: 1650 },
+        { name: "Xros pro 2", price: 2550 },
+        { name: "Xros 5 nano", price: 2500 },
+        { name: "Xros CUBE", price: 1400 },
+        { name: "Ursa cap 25w", price: 850 },
+        { name: "Ursa epoch 25w", price: 850 }
+    ];
+
+    function getVapeForCase(casePrice) {
+        let weights = vapes.map(v => {
+            if (v.price <= casePrice) {
+                return 10;
+            } else if (v.price <= casePrice * 1.2) {
+                return 3;
+            } else {
+                return 1;
+            }
+        });
+        if (casePrice === 5000) {
+            weights = weights.map((w, idx) => vapes[idx].price > 3000 ? w * 0.4 : w);
+        }
+        let totalWeight = weights.reduce((a, b) => a + b, 0);
+        let rand = Math.random() * totalWeight;
+        let accum = 0;
+        for (let i = 0; i < vapes.length; i++) {
+            accum += weights[i];
+            if (rand <= accum) return vapes[i];
+        }
+        return vapes[0];
+    }
+
+    function openSingleCase(casePrice) { return getVapeForCase(casePrice); }
+    function openDoubleCase(casePrice) { return [getVapeForCase(casePrice), getVapeForCase(casePrice)]; }
+
+    let balance = 20000;
+    let history = [];
+    let currentCase = null;
+    let isSpinning = false;
+    let spinTimeout = null;
+
+    function loadData() {
+        const savedBalance = localStorage.getItem('vape_balance');
+        if (savedBalance !== null) balance = parseInt(savedBalance, 10);
+        const savedHistory = localStorage.getItem('vape_history');
+        if (savedHistory !== null) history = JSON.parse(savedHistory);
+        updateUI();
+    }
+
+    function saveData() {
+        localStorage.setItem('vape_balance', balance);
+        localStorage.setItem('vape_history', JSON.stringify(history));
+    }
+
+    function updateUI() {
+        document.getElementById('balanceAmount').innerText = balance;
+        const casePageBalance = document.getElementById('casePageBalance');
+        if (casePageBalance) casePageBalance.innerText = balance;
+
+        document.querySelectorAll('.case-card').forEach(card => {
+            const price = parseInt(card.dataset.price, 10);
+            if (balance < price) card.classList.add('disabled');
+            else card.classList.remove('disabled');
+        });
+
+        const historyDiv = document.getElementById('historyList');
+        if (history.length === 0) {
+            historyDiv.innerHTML = '<div style="text-align: center; opacity: 0.6; color: #aaaaaa;">Пока ничего не открыто</div>';
+        } else {
+            historyDiv.innerHTML = history.slice().reverse().map(item => `
+                <div class="history-item">
+                    <div class="history-name">${item.text}</div>
+                    <div class="history-price">${item.totalPrice}₽</div>
+                    <div class="history-time">${item.time}</div>
+                </div>
+            `).join('');
+        }
+    }
+
+    function addToHistory(text, totalPrice) {
+        const now = new Date();
+        const timeStr = `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}`;
+        history.push({ text, totalPrice, time: timeStr });
+        if (history.length > 50) history.shift();
+        saveData();
+        updateUI();
+    }
+
+    function animateRoulette(finalPrize, isDouble) {
+        return new Promise((resolve) => {
+            const resultArea = document.getElementById('caseResultArea');
+            const resultTitle = resultArea.querySelector('.result-title');
+            const resultItemDiv = document.getElementById('caseResultItem');
+            resultArea.style.display = 'flex';
+            resultTitle.innerText = 'Вращение рулетки...';
+            
+            let step = 0;
+            const totalSteps = 36;
+            let delay = 40;
+            let delayIncrement = 2.2;
+            let currentDelay = delay;
+            
+            function nextStep() {
+                if (step >= totalSteps) {
+                    if (spinTimeout) clearTimeout(spinTimeout);
+                    resultTitle.innerText = 'Вам выпало:';
+                    if (!isDouble) {
+                        resultItemDiv.innerHTML = `
+                            <div class="result-single final-slide">
+                                <div>${finalPrize.name}</div>
+                                <div class="result-value">${finalPrize.price}₽</div>
+                            </div>
+                        `;
+                    } else {
+                        resultItemDiv.innerHTML = `
+                            <div class="result-single final-slide">
+                                <div>${finalPrize[0].name}</div>
+                                <div class="result-value">${finalPrize[0].price}₽</div>
+                            </div>
+                            <div style="font-size:24px">+</div>
+                            <div class="result-single final-slide">
+                                <div>${finalPrize[1].name}</div>
+                                <div class="result-value">${finalPrize[1].price}₽</div>
+                            </div>
+                        `;
+                    }
+                    resolve();
+                    return;
+                }
+                
+                const randomVape = vapes[Math.floor(Math.random() * vapes.length)];
+                resultItemDiv.innerHTML = `
+                    <div class="result-single spin-horizontal">
+                        <div>${randomVape.name}</div>
+                        <div class="result-value">${randomVape.price}₽</div>
+                    </div>
+                `;
+                step++;
+                currentDelay += delayIncrement;
+                spinTimeout = setTimeout(nextStep, currentDelay);
+            }
+            
+            nextStep();
+        });
+    }
+
+    async function openCurrentCase() {
+        if (!currentCase) return;
+        if (isSpinning) {
+            tg.showAlert('Подождите, идёт открытие кейса...');
+            return;
+        }
+        if (balance < currentCase.price) {
+            tg.showAlert('Недостаточно средств!');
+            return;
+        }
+
+        const openBtn = document.getElementById('openCaseBtn');
+        const backBtn = document.getElementById('backBtn');
+        
+        isSpinning = true;
+        openBtn.disabled = true;
+        backBtn.disabled = true;
+
+        try {
+            balance -= currentCase.price;
+            updateUI();
+
+            let prize, totalWin, historyText;
+
+            if (currentCase.price === 5000) {
+                const [vape1, vape2] = openDoubleCase(currentCase.price);
+                prize = [vape1, vape2];
+                totalWin = vape1.price + vape2.price;
+                historyText = `${vape1.name} + ${vape2.name}`;
+            } else {
+                prize = openSingleCase(currentCase.price);
+                totalWin = prize.price;
+                historyText = prize.name;
+            }
+
+            await animateRoulette(prize, currentCase.price === 5000);
+            addToHistory(historyText, totalWin);
+            if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+
+            const payload = {
+                action: 'case_opened',
+                case_price: currentCase.price,
+                prize: currentCase.price === 5000 ? `${prize[0].name} + ${prize[1].name}` : prize.name,
+                total_win: totalWin,
+                balance_left: balance
+            };
+            tg.sendData(JSON.stringify(payload));
+
+            const profit = totalWin - currentCase.price;
+            if (profit > 0) {
+                tg.showPopup({ title: 'Удача!', message: `Вы выиграли на ${profit}₽ больше стоимости кейса!`, buttons: [{ type: 'ok' }] });
+            } else if (profit < 0) {
+                tg.showPopup({ title: 'Не повезло', message: `Вы проиграли ${-profit}₽. Попробуйте ещё!`, buttons: [{ type: 'ok' }] });
+            } else {
+                tg.showPopup({ title: 'Ничья', message: 'Вы отбили стоимость кейса!', buttons: [{ type: 'ok' }] });
+            }
+        } finally {
+            openBtn.disabled = false;
+            backBtn.disabled = false;
+            isSpinning = false;
+            updateUI();
+        }
+    }
+
+    function showCasePage(caseObj) {
+        if (isSpinning) {
+            tg.showAlert('Дождитесь окончания открытия кейса');
+            return;
+        }
+        currentCase = caseObj;
+        const container = document.getElementById('singleCaseContainer');
+        container.innerHTML = `
+            <div class="case-image">Кейс</div>
+            <div class="case-title">${caseObj.name}</div>
+            <div class="case-price-large">${caseObj.price}<small>₽</small></div>
+            <div class="case-desc">${caseObj.desc || ''}</div>
+        `;
+        const resultArea = document.getElementById('caseResultArea');
+        resultArea.style.display = 'none';
+        document.getElementById('caseResultItem').innerHTML = '';
+        document.getElementById('mainPage').classList.add('hidden');
+        document.getElementById('casePage').classList.remove('hidden');
+        updateUI();
+    }
+
+    function backToMain() {
+        if (isSpinning) {
+            tg.showAlert('Дождитесь окончания открытия кейса');
+            return;
+        }
+        document.getElementById('casePage').classList.add('hidden');
+        document.getElementById('mainPage').classList.remove('hidden');
+        currentCase = null;
+    }
+
+    const casesData = [
+        { price: 1000, name: "Стартовый кейс", desc: "Шанс на хороший старт" },
+        { price: 2000, name: "Продвинутый кейс", desc: "Крупные выигрыши" },
+        { price: 3000, name: "Премиум кейс", desc: "Элитные модели" },
+        { price: 5000, name: "VIP кейс", desc: "Два приза за одно открытие" }
+    ];
+
+    const casesGrid = document.getElementById('casesGrid');
+    casesData.forEach(c => {
+        const card = document.createElement('div');
+        card.className = 'case-card';
+        card.dataset.price = c.price;
+        card.innerHTML = `
+            <div class="case-image">Кейс</div>
+            <div class="case-price">${c.price}<small>₽</small></div>
+            <div class="case-desc">${c.name}</div>
+        `;
+        card.addEventListener('click', () => showCasePage(c));
+        casesGrid.appendChild(card);
+    });
+
+    document.getElementById('openCaseBtn').addEventListener('click', openCurrentCase);
+    document.getElementById('backBtn').addEventListener('click', backToMain);
+    document.getElementById('resetBtn').addEventListener('click', () => {
+        if (confirm('Сбросить весь прогресс? Баланс станет 20000₽, история очистится.')) {
+            balance = 20000;
+            history = [];
+            saveData();
+            updateUI();
+            tg.showAlert('Прогресс сброшен');
+            if (!document.getElementById('mainPage').classList.contains('hidden')) {
+                // на главной
+            } else {
+                backToMain();
+            }
+        }
+    });
+
+    loadData();
+
+    if (history.length === 0 && balance === 20000) {
+        tg.showPopup({
+            title: 'Добро пожаловать!',
+            message: 'У вас 20000₽ на балансе. Выберите кейс, нажмите «Открыть» и наблюдайте за анимацией!',
+            buttons: [{ type: 'ok' }]
+        });
+    }
+</script>
+</body>
+</html>
